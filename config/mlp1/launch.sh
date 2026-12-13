@@ -174,7 +174,11 @@ done
 rm -f "$STATE_ROOT/language/chinese.txt" "$STATE_ROOT/language/spanish.txt" \
     2>/dev/null || log "WARNING: could not remove pre-rename language files"
 seed_if_missing "$ROOT_DIR/themes" "$STATE_ROOT/themes"
-seed_if_missing "$ROOT_DIR/Overlays" "$STATE_ROOT/Overlays"
+mkdir -p "$STATE_ROOT/Overlays" 2>/dev/null || true
+for ovl_dir in "$ROOT_DIR/Overlays"/*; do
+    [ -d "$ovl_dir" ] || continue
+    seed_if_missing "$ovl_dir" "$STATE_ROOT/Overlays/$(basename "$ovl_dir")"
+done
 seed_if_missing "$ROOT_DIR/res" "$STATE_ROOT/res"
 
 # The hook's own settings file, and the only lever for which theme Fun DraStic
@@ -557,7 +561,7 @@ resolve_mlp1_virtual_gamepad() {
             virtual = 0
             event = ""
         }
-        /^N: Name="Loong Gamepad"/ {
+        /^N: Name="Loong Gamepad"/ || /^N: Name="Leaf Gamepad"/ {
             name = 1
         }
         /^S: Sysfs=\/devices\/virtual\/input\// {
@@ -584,9 +588,9 @@ resolve_mlp1_virtual_gamepad() {
 }
 
 if [ -z "${SDL_JOYSTICK_DEVICE:-}" ]; then
-    if [ -n "${JAWAKA_RETROARCH_VIRTUAL_EVENT:-}" ] &&
-       [ -e "$JAWAKA_RETROARCH_VIRTUAL_EVENT" ]; then
-        fun_drastic_pad="$JAWAKA_RETROARCH_VIRTUAL_EVENT"
+    virtual_event="${JAWAKA_INPUT_VIRTUAL_EVENT:-${JAWAKA_RETROARCH_VIRTUAL_EVENT:-}}"
+    if [ -n "$virtual_event" ] && [ -e "$virtual_event" ]; then
+        fun_drastic_pad="$virtual_event"
     else
         fun_drastic_pad="$(resolve_mlp1_virtual_gamepad || true)"
     fi
