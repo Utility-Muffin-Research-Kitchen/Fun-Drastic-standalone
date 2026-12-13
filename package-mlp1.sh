@@ -161,10 +161,13 @@ ALLOWED_DATA=(
 
 # Overlay packs are copied as a tree: the hook's "NO OVERLAYS FOUND" path exists
 # so users can add their own, and the shipped set is a starting point rather
-# than a fixed inventory. Upstream ships nine resolutions; only the MLP1 panel's
-# own is packaged, because the other eight are dead weight on this device.
-OVERLAY_SRC="shared/overlays/960x720"
-OVERLAY_DST="Overlays/960x720"
+# than a fixed inventory. Upstream ships nine resolutions; package the panels
+# Leaf targets (MLP1 960x720 and RG DS Plus 1024x768) so the hook finds its
+# matching Overlays/<w>x<h>/ set on both.
+OVERLAY_PACKS=(
+    "shared/overlays/960x720|Overlays/960x720"
+    "shared/overlays/1024x768|Overlays/1024x768"
+)
 
 # Never shipped, under any circumstances. Checked even though the allowlist
 # already excludes them, because the allowlist is the thing a future change
@@ -200,21 +203,25 @@ done
 mkdir -p "$OUTPUT_DIR/lib"
 install -m 0755 "$HOOK" "$OUTPUT_DIR/lib/libfundrastic.so"
 
-[ -d "$SRC/$OVERLAY_SRC" ] || die "missing overlay pack: $OVERLAY_SRC"
-mkdir -p "$OUTPUT_DIR/$OVERLAY_DST"
-# Read from a process substitution rather than a pipeline: a die() inside a
-# piped while-loop only kills the subshell, which would let a bad file type
-# through instead of failing the build.
-while IFS= read -r -d '' relative; do
-    relative="${relative#./}"
-    case "$relative" in
-        *.png) ;;
-        *) die "unexpected file type in $OVERLAY_SRC: $relative" ;;
-    esac
-    mkdir -p "$OUTPUT_DIR/$OVERLAY_DST/$(dirname "$relative")"
-    install -m 0644 "$SRC/$OVERLAY_SRC/$relative" \
-        "$OUTPUT_DIR/$OVERLAY_DST/$relative"
-done < <(cd "$SRC/$OVERLAY_SRC" && find . -type f -print0)
+for overlay_pair in "${OVERLAY_PACKS[@]}"; do
+    overlay_src="${overlay_pair%%|*}"
+    overlay_dst="${overlay_pair#*|}"
+    [ -d "$SRC/$overlay_src" ] || die "missing overlay pack: $overlay_src"
+    mkdir -p "$OUTPUT_DIR/$overlay_dst"
+    # Read from a process substitution rather than a pipeline: a die() inside a
+    # piped while-loop only kills the subshell, which would let a bad file type
+    # through instead of failing the build.
+    while IFS= read -r -d '' relative; do
+        relative="${relative#./}"
+        case "$relative" in
+            *.png) ;;
+            *) die "unexpected file type in $overlay_src: $relative" ;;
+        esac
+        mkdir -p "$OUTPUT_DIR/$overlay_dst/$(dirname "$relative")"
+        install -m 0644 "$SRC/$overlay_src/$relative" \
+            "$OUTPUT_DIR/$overlay_dst/$relative"
+    done < <(cd "$SRC/$overlay_src" && find . -type f -print0)
+done
 
 # --- generated files --------------------------------------------------------
 
