@@ -7,15 +7,14 @@ SHELL := /bin/bash
 FUN_DRASTIC_ARCHIVE ?=
 OUTPUT_DIR ?=
 
-# Accepted for dispatcher parity with the other standalone product repos.
-# Fun DraStic is a prebuilt binary package: nothing is cross-compiled here.
-TOOLCHAIN_IMAGE ?=
+TOOLCHAIN_IMAGE ?= ghcr.io/utility-muffin-research-kitchen/xylem-toolchain:local
 
 .PHONY: package-mlp1 verify-package-mlp1 smoke-launch-wrapper test clean
 
 package-mlp1:
 	FUN_DRASTIC_ARCHIVE="$(FUN_DRASTIC_ARCHIVE)" \
 	OUTPUT_DIR="$(OUTPUT_DIR)" \
+	TOOLCHAIN_IMAGE="$(TOOLCHAIN_IMAGE)" \
 		./package-mlp1.sh
 
 verify-package-mlp1:

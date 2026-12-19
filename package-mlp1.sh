@@ -4,7 +4,7 @@ set -euo pipefail
 # Build the sanitized Fun DraStic MLP1 package from tenlevels' source.
 #
 # Fun DraStic is tenlevels' work. The hook (lib/libfundrastic.so) is compiled
-# here from his src/funhook.c with the MLP1 toolchain, the same way the primary
+# here from his src/funhook.c with the xylem toolchain, the same way the primary
 # DraStic package cross-builds steward-fu-nds, so what ships is built from
 # source rather than lifted out of a binary drop.
 #
@@ -79,13 +79,13 @@ verify_sha256 "$SRC/emulator/usrcheat.dat" \
 
 # --- build the hook ---------------------------------------------------------
 
-# One translation unit, cross-compiled against the MLP1 sysroot's SDL2 headers.
+# One translation unit, cross-compiled against the xylem sysroot's SDL2 headers.
 # The hook never links SDL2 - it resolves DraStic's own symbols through
 # LD_PRELOAD at run time - so headers are all the compile needs.
 #
 # Set FUN_DRASTIC_BUILD=0 to package a hook built earlier, matching
 # DRASTIC_BUILD=0 in the primary DraStic packaging.
-TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/mlp1-toolchain:local}"
+TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/xylem-toolchain:local}"
 HOOK="$BUILD_DIR/libfundrastic.so"
 
 if [ "${FUN_DRASTIC_BUILD:-1}" = "1" ]; then
@@ -97,7 +97,7 @@ if [ "${FUN_DRASTIC_BUILD:-1}" = "1" ]; then
     docker run --rm \
         -v "$SRC":/src -v "$BUILD_DIR":/out \
         "$TOOLCHAIN_IMAGE" \
-        bash -lc '
+        bash -c '
 set -eu
 ${CROSS_COMPILE}gcc -O2 -march=armv8-a -mcpu=cortex-a53 -fPIC -shared \
     -include /src/src/platforms/platform_leaf.h \
