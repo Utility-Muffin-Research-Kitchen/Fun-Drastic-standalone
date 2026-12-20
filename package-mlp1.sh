@@ -149,6 +149,7 @@ ALLOWED_DATA=(
     "fonts/Translate.otf|shared/fonts/Translate.otf"
     "game_database.xml|emulator/bin/game_database.xml"
     "language/es_MX.txt|shared/language/es_MX.txt"
+    "language/ko_KR.txt|shared/language/ko_KR.txt"
     "language/template.txt|shared/language/template.txt"
     "language/zh_CN.txt|shared/language/zh_CN.txt"
     "microphone/microphone.wav|shared/microphone/microphone.wav"
