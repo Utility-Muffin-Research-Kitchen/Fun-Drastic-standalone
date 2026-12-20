@@ -6,7 +6,6 @@
   "author": "@AUTHOR@",
   "version": "@VERSION@",
   "package_schema_version": 1,
-  "config_schema_version": @CONFIG_VERSION@,
   "target_soc": "rk3566",
   "target_cpu": "cortex-a55",
   "source_repo": "@SOURCE_REPO@",

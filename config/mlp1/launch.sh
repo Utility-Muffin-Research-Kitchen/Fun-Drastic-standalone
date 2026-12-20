@@ -85,9 +85,6 @@ LOG_FILE="$LOGS_PATH/fun-drastic.log"
 RUNTIME_DIR="$UMRK_RUNTIME_PATH/fun-drastic"
 RUN_LOG="$RUNTIME_DIR/run.log"
 
-DEFAULTS_VERSION_FILE="$ROOT_DIR/defaults/config.version"
-INSTALLED_VERSION_FILE="$STATE_ROOT/.umrk-defaults-version"
-
 # The three Nintendo dumps a user may supply. They are never shipped, never
 # hashed into an artifact, and their absence is the normal case: drastic64
 # falls back to its own free replacement BIOS on its own.
@@ -154,11 +151,10 @@ done
 # assumption that a future hook build embeds its assets breaks the menu.
 seed_if_missing "$ROOT_DIR/fonts" "$STATE_ROOT/fonts"
 # The hook loads the file the system language names (UMRK_LANGUAGE=es_MX reads
-# language/es_MX.txt), so a translation added or renamed in a later package has
+# language/es_MX.txt), so a translation added or updated in a later package has
 # to reach a state directory that already exists: copy each package-owned .txt
 # when it is missing or different rather than only seeding the directory once.
-# No language loads the pre-rename chinese.txt and spanish.txt any more, so an
-# upgraded card drops them. Like a failed seed, none of this may stop the game.
+# Like a failed seed, none of this may stop the game.
 mkdir -p "$STATE_ROOT/language" 2>/dev/null || true
 for lang_src in "$ROOT_DIR/language"/*.txt; do
     [ -e "$lang_src" ] || continue
@@ -171,8 +167,6 @@ for lang_src in "$ROOT_DIR/language"/*.txt; do
         fi
     fi
 done
-rm -f "$STATE_ROOT/language/chinese.txt" "$STATE_ROOT/language/spanish.txt" \
-    2>/dev/null || log "WARNING: could not remove pre-rename language files"
 seed_if_missing "$ROOT_DIR/themes" "$STATE_ROOT/themes"
 mkdir -p "$STATE_ROOT/Overlays" 2>/dev/null || true
 for ovl_dir in "$ROOT_DIR/Overlays"/*; do
@@ -197,68 +191,6 @@ for required in fonts/Nunito-Bold.ttf language themes Overlays res/cursor; do
         log "WARNING: hook asset missing after seeding: $required"
     fi
 done
-
-# --- versioned defaults migration -------------------------------------------
-
-# drastic.cfg carries both package-owned control bindings and the user's own
-# choices, so the vendor launcher's refresh-every-boot is wrong and never
-# refreshing is wrong too. Rewrite a key only when it still holds the value a
-# previous package shipped, the way the Flycast package handles its mappings.
-
-if [ ! -f "$DEFAULTS_VERSION_FILE" ]; then
-    log "Fun DraStic package is missing defaults/config.version"
-    exit 1
-fi
-DEFAULTS_VERSION="$(tr -d '[:space:]' <"$DEFAULTS_VERSION_FILE")"
-case "$DEFAULTS_VERSION" in
-    ''|*[!0-9]*)
-        log "invalid Fun DraStic defaults version: $DEFAULTS_VERSION"
-        exit 1
-        ;;
-esac
-
-INSTALLED_VERSION=0
-if [ -f "$INSTALLED_VERSION_FILE" ]; then
-    INSTALLED_VERSION="$(tr -d '[:space:]' <"$INSTALLED_VERSION_FILE")"
-    case "$INSTALLED_VERSION" in
-        ''|*[!0-9]*)
-            log "invalid installed Fun DraStic defaults version: $INSTALLED_VERSION"
-            exit 1
-            ;;
-    esac
-fi
-
-# Replace a single drastic.cfg key, but only where it still equals the value an
-# earlier package shipped. Future migration blocks call this; leaving it unused
-# at version 1 is expected.
-# Unused at defaults version 1 by design - there is no earlier shipped default
-# to recognize yet. The version 2 migration block below will call it.
-# shellcheck disable=SC2317,SC2329
-cfg_migrate_key() {
-    local key="$1" previous_default="$2" new_default="$3"
-    local cfg="$STATE_ROOT/config/drastic.cfg"
-    [ -f "$cfg" ] || return 0
-    grep -q "^${key} = ${previous_default}\$" "$cfg" || return 0
-    local updated="$cfg.umrk-new"
-    # Write-and-rename: sed -i is not portable, and this wrapper is exercised
-    # on the host by the launch smoke test.
-    if sed "s|^${key} = ${previous_default}\$|${key} = ${new_default}|" \
-            "$cfg" >"$updated"; then
-        mv "$updated" "$cfg"
-        log "migrated drastic.cfg key: $key"
-    else
-        rm -f "$updated"
-        log "WARNING: drastic.cfg migration failed: $key"
-    fi
-}
-
-if [ "$INSTALLED_VERSION" -lt "$DEFAULTS_VERSION" ]; then
-    # Version 1 is the first shipped package. There is no earlier default to
-    # recognize, so it only records the stamp; version 2 and later add a
-    # cfg_migrate_key block here for each key whose shipped default changed.
-    printf '%s\n' "$DEFAULTS_VERSION" >"$INSTALLED_VERSION_FILE"
-    log "defaults version: $INSTALLED_VERSION -> $DEFAULTS_VERSION"
-fi
 
 # --- optional Nintendo BIOS -------------------------------------------------
 
@@ -352,27 +284,11 @@ ROM_BASE_NAME="${ROM_BASE_NAME%.*}"
 
 # Fun DraStic names the save after the ROM's base name - the same name primary
 # DraStic derives from the same ROM, with only the directory and the extension
-# different - so the predicted name below is the ROM base name unchanged.
-#
-# It used to be truncated to 28 characters, and the hook named its own save
-# after that truncated form. The launcher did not know that, so the import
-# landed on one name while the emulator wrote another, and the game ended up
-# with two saves, one under a cut-down name. The truncation is gone from the
-# hook's filenames (cutting UTF-8 mid-character there was also what made the
-# name invalid and crashed the launch), so there is no rule left here to
-# reverse-engineer.
-#
-# The prediction is still checked against what the emulator actually wrote, and
-# the export falls back to whichever .sram the session really touched, so a
-# future naming change still degrades to a logged surprise rather than a lost
-# save.
-fun_drastic_save_name() {
-    printf '%s' "$1" 2>/dev/null || true
-}
-FUN_SAVE_NAME="$(fun_drastic_save_name "$ROM_BASE_NAME")"
-if [ "$FUN_SAVE_NAME" != "$ROM_BASE_NAME" ]; then
-    log "Fun DraStic will name this game's save '$FUN_SAVE_NAME'"
-fi
+# different. The prediction is still checked against what the emulator actually
+# wrote, and the export falls back to whichever .sram the session really
+# touched, so a future naming change degrades to a logged surprise rather than
+# a lost save.
+FUN_SAVE_NAME="$ROM_BASE_NAME"
 
 import_saves() {
     [ "$SHARE_SAVES" = "1" ] || return 0
@@ -434,85 +350,6 @@ export_saves() {
         "$PRIMARY_BACKUP_DIR/$ROM_BASE_NAME.dsv" exported
 }
 
-# --- files named before the whole-name hook ---------------------------------
-
-# Earlier hooks cut the ROM name to its first 28 bytes for every file they
-# named after it: the in-game save, the savestates and their previews under
-# $SDCARD_PATH/Saves/NDS, and the cheat selection in the state root's cheats/.
-# Nothing looks for those names any more, so a game with a longer name would
-# open with empty state slots and no cheats ticked. Those files are copied to
-# the whole name before the emulator runs.
-#
-#  * Copied, not moved. Two ROMs whose names share their first 28 bytes shared
-#    these files under the old hook, so either game may be the one they belong
-#    to. Each gets its own copy, and the originals stay where they are.
-#  * Newest wins, keeping the modification time, as in the save mirror. A file
-#    already written under the whole name is never replaced by an older one,
-#    and the in-game save then goes through the import below, where a newer
-#    primary DraStic save still wins.
-#  * Once per game. The hook deletes the cheat file when every cheat is turned
-#    off, so copying on every launch would bring it back. A game is recorded in
-#    LEGACY_NAMES_DONE once everything found under its old name was copied.
-#  * Bytes, not characters. The old hook ended the name with a NUL at offset 28
-#    whatever the encoding. A cut through a multibyte character is a name the
-#    card refuses, so nothing can exist under it and nothing is copied.
-LEGACY_NAME_BYTES=28
-LEGACY_NAMES_DONE="$STATE_ROOT/.umrk-legacy-names-migrated"
-FUN_DRASTIC_STATES_DIR="$FUN_DRASTIC_SAVES_DIR/states"
-FUN_DRASTIC_PREVIEWS_DIR="$FUN_DRASTIC_SAVES_DIR/previews"
-FUN_DRASTIC_CHEATS_DIR="$STATE_ROOT/cheats"
-
-legacy_fun_drastic_name() {
-    # LC_ALL=C makes the substring count bytes; the subshell keeps that locale
-    # out of the rest of the script.
-    ( LC_ALL=C; printf '%s' "${1:0:$LEGACY_NAME_BYTES}" ) 2>/dev/null || true
-}
-
-migrate_legacy_names() {
-    local legacy
-    legacy="$(legacy_fun_drastic_name "$ROM_BASE_NAME")"
-    [ -n "$legacy" ] && [ "$legacy" != "$FUN_SAVE_NAME" ] || return 0
-    if grep -Fxq -- "$ROM_BASE_NAME" "$LEGACY_NAMES_DONE" 2>/dev/null; then
-        return 0
-    fi
-
-    # The hook's own patterns: <name>.sram, <name>.st<slot>, <name>.<slot>.raw
-    # and <name>.cht. Quoting $legacy keeps a bracket in a No-Intro name
-    # literal inside the globs.
-    local sources=(
-        "$FUN_DRASTIC_SAVES_DIR/$legacy.sram"
-        "$FUN_DRASTIC_STATES_DIR/$legacy".st[0-9]
-        "$FUN_DRASTIC_PREVIEWS_DIR/$legacy".[0-9].raw
-        "$FUN_DRASTIC_CHEATS_DIR/$legacy.cht"
-    )
-    local source_file base target found=0 failed=0
-    for source_file in "${sources[@]}"; do
-        [ -f "$source_file" ] || continue
-        found=$((found + 1))
-        base="${source_file##*/}"
-        target="${source_file%/*}/$FUN_SAVE_NAME${base#"$legacy"}"
-        if [ -f "$target" ] && [ ! "$source_file" -nt "$target" ]; then
-            continue
-        fi
-        if cp -p -f "$source_file" "$target" 2>/dev/null ||
-           cp -f "$source_file" "$target" 2>/dev/null; then
-            log "copied to the whole ROM name: $base"
-        else
-            failed=$((failed + 1))
-            log "WARNING: could not copy to the whole ROM name: $base"
-        fi
-    done
-
-    # A game with nothing under its old name is not recorded, so a later launch
-    # still looks. Recording it after a failed copy would give up on that file.
-    if [ "$found" -gt 0 ] && [ "$failed" -eq 0 ]; then
-        printf '%s\n' "$ROM_BASE_NAME" >>"$LEGACY_NAMES_DONE" 2>/dev/null ||
-            log "WARNING: could not record the copied names for this game"
-    fi
-}
-
-migrate_legacy_names
-
 # Timestamp reference for find_session_save; created before the emulator runs.
 SESSION_MARKER="$RUNTIME_DIR/session.stamp"
 : >"$SESSION_MARKER" 2>/dev/null || true
@@ -545,8 +382,7 @@ fi
 # Jawaka freezes a controller roster per launch and publishes it in
 # SDL_JOYSTICK_DEVICE in player order. An inherited roster always wins. The
 # fallback below only exists for a direct invocation outside Jawaka, and it
-# resolves the calibrated virtual pad dynamically -- both Loong pads report the
-# same name, so the uinput clone is identified by its virtual sysfs path.
+# resolves the virtual Leaf Gamepad dynamically from its virtual sysfs path.
 resolve_mlp1_virtual_gamepad() {
     awk '
         # Reset on the record header, not on the blank line between records.
@@ -561,7 +397,7 @@ resolve_mlp1_virtual_gamepad() {
             virtual = 0
             event = ""
         }
-        /^N: Name="Loong Gamepad"/ || /^N: Name="Leaf Gamepad"/ {
+        /^N: Name="Leaf Gamepad"/ {
             name = 1
         }
         /^S: Sysfs=\/devices\/virtual\/input\// {
