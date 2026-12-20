@@ -78,10 +78,12 @@ freeware, redistributed as tenlevels' tree bundles them. Each is pinned by
 SHA-256 in `upstream.env`, so a source drop that quietly swaps the emulator
 fails the build until it is reviewed and re-pinned.
 
-Normally you do not run this directly. Leaf dispatches to it:
+Leaf takes the package from `output/mlp1/fun-drastic/`, so build it here first
+(see Build above). Then stage it to a unit over SSH from the sibling `Leaf`
+checkout:
 
 ```sh
-make stage-emulator EMULATOR=fun-drastic DEVICE=mlp1
+make -C ../Leaf xylem-stage XYLEM_STAGE_FLAGS="--emulators fun-drastic"
 ```
 
 ### What gets packaged
