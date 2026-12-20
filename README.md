@@ -59,7 +59,7 @@ Leaf resolved rather than the emulator's private tree.
 
 The hook is compiled from source. `src/funhook.c` lives in the sibling
 `Fun-Drastic-src` checkout - a verbatim mirror of what tenlevels donated - and
-is cross-built with the MLP1 toolchain, the same way the primary DraStic
+is cross-built with the xylem toolchain, the same way the primary DraStic
 package cross-builds `steward-fu-nds`:
 
 ```sh
