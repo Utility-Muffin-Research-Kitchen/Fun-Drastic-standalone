@@ -150,24 +150,7 @@ Mario Kart DS (USA, Australia) (En,Fr,De,Es,It).nds
   -> Saves/NDS/Mario Kart DS (USA, Australia) (En,Fr,De,Es,It).sram
 ```
 
-It used to be cut short, which was two bugs in one: it split multibyte UTF-8
-and so produced an invalid-UTF-8 filename that a `utf8`-mounted FAT32 refuses
-(the CJK white-screen and exit), and it left the emulator writing under a name
-the save mirror does not predict, so a second save appeared beside the imported
-one. Both are fixed and the save name is now the ROM base name whole; the
-28-character limit survives only on the menu's display string, which is never a
-filename.
-
-Files the old hook wrote under the cut name are copied across once. Before the
-emulator starts, the wrapper looks for the save, the savestates, their previews
-and the cheat selection under the first 28 bytes of the ROM name, and copies
-each one to the whole name unless a newer file is already there. The originals
-stay, because two ROMs whose names share those 28 bytes shared the files. Once
-a game's files are copied it is listed in `.umrk-legacy-names-migrated` in the
-state root and never copied again, so a cheat file the hook deletes when every
-cheat is turned off does not come back.
-
-The wrapper still checks its prediction rather than trusting it: if the session
+The wrapper checks that prediction rather than trusting it: if the session
 writes a `.sram` under a name it did not predict, that file is exported anyway
 and a warning naming both goes in the log. A naming change degrades to a logged
 surprise rather than silently losing a save.
@@ -181,7 +164,7 @@ here. Upstream is frozen, so these are permanent, not stopgaps:
 | --- | --- |
 | State under `.umrk/mlp1/fundrastic` (`UMRK_INTERNAL_DATA_PATH`, launcher-owned control state) | `USERDATA_PATH/fun-drastic` |
 | Support log written beside the installed package | `LOGS_PATH/fun-drastic.log`, scratch under `UMRK_RUNTIME_PATH` |
-| `drastic.cfg` refreshed from the package every boot | Versioned migration through `defaults/config.version` |
+| `drastic.cfg` refreshed from the package every boot | Seeded once on a fresh state root; user edits are preserved |
 | menu starts on the hook's own first theme | `defaults/user_emu.cfg` seeds `theme 5`, the CUSTOM slot that `themes/custom.cfg` names "Leaf" |
 | hands `drastic64` the archive, leaving the hook unable to read the game code | Extracts a `.zip` first, keeping the ROM's base name, so the cheat menu resolves |
 | `SDL_JOYSTICK_DEVICE` overwritten with `/dev/input/event5` | Inherited roster always wins; the direct-launch fallback resolves the calibrated virtual pad dynamically |
@@ -200,7 +183,7 @@ make smoke-launch-wrapper
 The archive is not public, so CI cannot build a package. The smoke test builds
 a synthetic package with a stub emulator and exercises the parts UMRK wrote:
 the seeding split, state and log locations, BIOS handling, the roster contract,
-the defaults stamp, the shared-save mirror, and exit-status propagation.
+the shared-save mirror, and exit-status propagation.
 
 `scripts/validate-package.py` runs at the end of every package build. Leaf runs
 its own gate again over the assembled release payload; the duplication is

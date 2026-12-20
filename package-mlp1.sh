@@ -227,8 +227,6 @@ done
 
 install -m 0755 "$ROOT_DIR/config/mlp1/launch.sh" "$OUTPUT_DIR/launch.sh"
 mkdir -p "$OUTPUT_DIR/defaults"
-install -m 0644 "$ROOT_DIR/config/mlp1/defaults/config.version" \
-    "$OUTPUT_DIR/defaults/config.version"
 install -m 0644 "$ROOT_DIR/config/mlp1/defaults/user_emu.cfg" \
     "$OUTPUT_DIR/defaults/user_emu.cfg"
 install -m 0644 "$ROOT_DIR/config/mlp1/BIOS-README.txt" \
@@ -246,7 +244,6 @@ done
 install -m 0644 "$SRC/LICENSE" "$OUTPUT_DIR/licenses/FUN-DRASTIC-LICENSE.txt"
 install -m 0644 "$SRC/CREDITS.md" "$OUTPUT_DIR/licenses/CREDITS.md"
 
-config_version="$(tr -d '[:space:]' <"$OUTPUT_DIR/defaults/config.version")"
 binary_sha="$(shasum -a 256 "$OUTPUT_DIR/bin/drastic64" | awk '{print $1}')"
 
 sed \
@@ -285,7 +282,6 @@ files_json="$(jq -Rn '[inputs | split("\t") | {sha256: .[0], path: .[1]}]' \
 sed \
     -e "s|@AUTHOR@|$FUN_DRASTIC_AUTHOR|g" \
     -e "s|@VERSION@|$FUN_DRASTIC_VERSION|g" \
-    -e "s|@CONFIG_VERSION@|$config_version|g" \
     -e "s|@SOURCE_REPO@|$FUN_DRASTIC_SOURCE_REPO|g" \
     -e "s|@SOURCE_COMMIT@|$source_commit|g" \
     -e "s|@FUNHOOK_SHA256@|$source_sha|g" \

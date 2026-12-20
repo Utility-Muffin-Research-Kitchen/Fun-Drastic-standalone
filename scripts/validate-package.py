@@ -26,7 +26,6 @@ REQUIRED_FILES = (
     "launch.sh",
     "manifest.json",
     "README.txt",
-    "defaults/config.version",
     "defaults/user_emu.cfg",
     "bin/drastic64",
     "lib/libSDL2-2.0.so.0",
@@ -200,12 +199,6 @@ def validate(package_dir: Path) -> None:
         fail("manifest must record the PolyForm Noncommercial 1.0.0 licence")
     if str(manifest.get("author", "")).lower() != "tenlevels":
         fail("manifest must credit tenlevels as the author")
-
-    config_version = int(
-        (package_dir / "defaults/config.version").read_text(encoding="utf-8").strip()
-    )
-    if manifest.get("config_schema_version") != config_version:
-        fail("manifest config_schema_version does not match defaults/config.version")
 
     if sorted(manifest.get("bundled_bios") or []) != sorted(
         f"system/{name}" for name in BUNDLED_BIOS
