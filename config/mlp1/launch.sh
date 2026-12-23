@@ -367,7 +367,32 @@ export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
 # Fun DraStic runs the stock SDL2 Wayland driver; the steward package's custom
 # "NDS" video backend belongs to the other NDS emulator and is not involved.
 export SDL_VIDEODRIVER="${FUN_DRASTIC_SDL_VIDEODRIVER:-wayland}"
-export SDL_VIDEO_WAYLAND_WMCLASS="${FUN_DRASTIC_WMCLASS:-fun-drastic}"
+
+# --- one screen or two ------------------------------------------------------
+
+# xylem writes how many screens the running display started with, and only on a
+# board with two to use (the RG DS Plus; Leaf's setting is "Use Both Screens").
+# With 2, load the hook that puts a DS screen on each. In every other case,
+# the MLP1 included, the one-screen hook runs as before.
+#
+# The app id is the compositor's side of it: "drastic" is on its list of
+# programs whose windows go to the panel they ask for. Under any other id both
+# windows would land on the top panel.
+FUN_HOOK_LIB="libfundrastic.so"
+fun_app_id="fun-drastic"
+fun_screens=""
+read -r fun_screens 2>/dev/null \
+    <"${LEAF_XYLEM_DISPLAY_SCREENS:-/run/xylem/display-screens}" || true
+if [ "$fun_screens" = "2" ] && [ "${FUN_DUAL:-1}" != "0" ]; then
+    if [ -e "$ROOT_DIR/lib/libfundrastic-two-screens.so" ]; then
+        FUN_HOOK_LIB="libfundrastic-two-screens.so"
+        fun_app_id="drastic"
+    else
+        log "WARNING: two screens in use, but the package has no hook for them"
+    fi
+fi
+log "screens=${fun_screens:-1} hook=$FUN_HOOK_LIB"
+export SDL_VIDEO_WAYLAND_WMCLASS="${FUN_DRASTIC_WMCLASS:-$fun_app_id}"
 # Jawaka sets this itself as part of the frozen paired-controller roster
 # contract; the vendor launcher was right to set it and it stays.
 export SDL_JOYSTICK_DISABLE_UDEV=1
@@ -554,7 +579,7 @@ done
 
 PRELOAD=""
 if [ "$FUN_HOOK" = "1" ]; then
-    PRELOAD="$ROOT_DIR/lib/libfundrastic.so"
+    PRELOAD="$ROOT_DIR/lib/$FUN_HOOK_LIB"
 fi
 
 # The working directory is the whole of drastic64's path resolution.

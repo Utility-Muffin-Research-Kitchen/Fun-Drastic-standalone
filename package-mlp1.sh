@@ -49,6 +49,8 @@ Clone it next to this repo:
 
 or point FUN_DRASTIC_SRC_DIR at your checkout."
 [ -f "$SRC/src/funhook.c" ] || die "not a Fun DraStic source tree: $SRC"
+[ -f "$SRC/src/platforms/platform_rgdsplus.h" ] ||
+    die "this source tree has no hook for two screens (platform_rgdsplus.h): $SRC"
 
 # --- verify the DraStic payload ---------------------------------------------
 
@@ -77,8 +79,14 @@ verify_sha256 "$SRC/emulator/bin/game_database.xml" \
 verify_sha256 "$SRC/emulator/usrcheat.dat" \
     "$DRASTIC_USRCHEAT_SHA256" "DS cheat database"
 
-# --- build the hook ---------------------------------------------------------
+# --- build the hooks --------------------------------------------------------
 
+# Two builds of the same source. libfundrastic.so is the one-screen hook, for
+# the MLP1 and for a board with its second screen off. libfundrastic-two-
+# screens.so puts a DS screen on each of the RG DS Plus's panels; launch.sh
+# picks it only when Leaf's display runs on both, so the hook every other
+# launch loads is the same build it would be without the second one.
+#
 # One translation unit, cross-compiled against the xylem sysroot's SDL2 headers.
 # The hook never links SDL2 - it resolves DraStic's own symbols through
 # LD_PRELOAD at run time - so headers are all the compile needs.
@@ -87,11 +95,12 @@ verify_sha256 "$SRC/emulator/usrcheat.dat" \
 # DRASTIC_BUILD=0 in the primary DraStic packaging.
 TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/xylem-toolchain:local}"
 HOOK="$BUILD_DIR/libfundrastic.so"
+HOOK_TWO_SCREENS="$BUILD_DIR/libfundrastic-two-screens.so"
 
 if [ "${FUN_DRASTIC_BUILD:-1}" = "1" ]; then
     command -v docker >/dev/null 2>&1 ||
         die "docker not found (needed to cross-build the Fun DraStic hook)"
-    echo "Building libfundrastic.so from $SRC via $TOOLCHAIN_IMAGE" >&2
+    echo "Building both hooks from $SRC via $TOOLCHAIN_IMAGE" >&2
     mkdir -p "$BUILD_DIR"
 
     docker run --rm \
@@ -99,20 +108,27 @@ if [ "${FUN_DRASTIC_BUILD:-1}" = "1" ]; then
         "$TOOLCHAIN_IMAGE" \
         bash -c '
 set -eu
-${CROSS_COMPILE}gcc -O2 -march=armv8-a -mcpu=cortex-a53 -fPIC -shared \
-    -include /src/src/platforms/platform_leaf.h \
-    -Wall -Wno-unused-function -Wno-nonnull-compare -Wno-format-truncation \
-    -I"$SYSROOT/usr/include" -I"$SYSROOT/usr/include/SDL2" \
-    /src/src/funhook.c -o /out/libfundrastic.so \
-    -ldl -lpthread -lm
+build_hook() {
+    ${CROSS_COMPILE}gcc -O2 -march=armv8-a -mcpu=cortex-a53 -fPIC -shared \
+        -include "/src/src/platforms/$1" \
+        -Wall -Wno-unused-function -Wno-nonnull-compare -Wno-format-truncation \
+        -I"$SYSROOT/usr/include" -I"$SYSROOT/usr/include/SDL2" \
+        /src/src/funhook.c -o "/out/$2" \
+        -ldl -lpthread -lm
+}
+build_hook platform_leaf.h libfundrastic.so
+build_hook platform_rgdsplus.h libfundrastic-two-screens.so
 ' || die "hook build failed"
 else
     echo "FUN_DRASTIC_BUILD=0: using the existing $HOOK" >&2
 fi
 
-[ -f "$HOOK" ] || die "hook not built: $HOOK (build failed, or FUN_DRASTIC_BUILD=0 with no prior build)"
+for built in "$HOOK" "$HOOK_TWO_SCREENS"; do
+    [ -f "$built" ] || die "hook not built: $built (build failed, or FUN_DRASTIC_BUILD=0 with no prior build)"
+done
 
 hook_sha="$(shasum -a 256 "$HOOK" | awk '{print $1}')"
+hook_two_screens_sha="$(shasum -a 256 "$HOOK_TWO_SCREENS" | awk '{print $1}')"
 # Local fixes live in the source repo itself, agreed with tenlevels, so anyone
 # forking it gets them. The commit recorded here is therefore the whole record
 # of what was built: git log from the import commit shows every local change.
@@ -136,7 +152,7 @@ ALLOWED_EXEC=(
     "lib/libwayland-cursor.so.0|targets/leaf/lib_own/libwayland-cursor.so.0"
     "lib/libxkbcommon.so.0|targets/leaf/lib_own/libxkbcommon.so.0"
 )
-# lib/libfundrastic.so is deliberately absent: it is built above, not copied.
+# The two hooks are deliberately absent: they are built above, not copied.
 
 # Data files: mode 0644. Every one is load-bearing given that neither the
 # binary nor the hook virtualizes file I/O.
@@ -200,9 +216,10 @@ for pair in "${ALLOWED_DATA[@]}"; do
     install_allowed 0644 "$pair"
 done
 
-# The one artifact this repository actually builds.
+# The two artifacts this repository actually builds.
 mkdir -p "$OUTPUT_DIR/lib"
 install -m 0755 "$HOOK" "$OUTPUT_DIR/lib/libfundrastic.so"
+install -m 0755 "$HOOK_TWO_SCREENS" "$OUTPUT_DIR/lib/libfundrastic-two-screens.so"
 
 for overlay_pair in "${OVERLAY_PACKS[@]}"; do
     overlay_src="${overlay_pair%%|*}"
@@ -252,6 +269,7 @@ sed \
     -e "s|@SOURCE_COMMIT@|$source_commit|g" \
     -e "s|@FUNHOOK_SHA256@|$source_sha|g" \
     -e "s|@HOOK_SHA256@|$hook_sha|g" \
+    -e "s|@HOOK_TWO_SCREENS_SHA256@|$hook_two_screens_sha|g" \
     "$ROOT_DIR/config/mlp1/README.txt.in" >"$OUTPUT_DIR/README.txt"
 chmod 644 "$OUTPUT_DIR/README.txt"
 
