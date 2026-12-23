@@ -46,6 +46,7 @@ The package is not a single work. Each component keeps its own terms.
 | Component | Owner / origin | Terms |
 | --- | --- | --- |
 | `lib/libfundrastic.so` (the Fun DraStic hook) | tenlevels | PolyForm Noncommercial 1.0.0; built here from his source |
+| The helper-thread start in `lib/libfundrastic.so` (`src/superdrastic/` in the source) | JorreFog and the SuperDrastic contributors | MIT |
 | `Overlays/`, `themes/`, `res/cursor/`, `language/*.txt` (presentation assets) | tenlevels and contributors | PolyForm Noncommercial 1.0.0 |
 | `bin/drastic64` | Exophase / DraStic | Proprietary closed-source emulator; the same prebuilt binary the primary DraStic package ships |
 | `system/drastic_bios_arm7.bin`, `system/drastic_bios_arm9.bin` | DraStic | DraStic's own free replacement BIOS, distributed with DraStic |
