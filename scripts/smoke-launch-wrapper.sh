@@ -48,7 +48,7 @@ install -m 0644 "$ROOT_DIR/config/mlp1/defaults/user_emu.cfg" \
     "$PKG/defaults/user_emu.cfg"
 install -m 0644 "$ROOT_DIR/config/mlp1/BIOS-README.txt" "$PKG/system/BIOS-README.txt"
 
-for lib in libfundrastic.so libSDL2-2.0.so.0 libxkbcommon.so.0 \
+for lib in libfundrastic.so libfundrastic-two-screens.so libSDL2-2.0.so.0 libxkbcommon.so.0 \
            libwayland-cursor.so.0 libasound.so.2; do
     : >"$PKG/lib/$lib"
     chmod 755 "$PKG/lib/$lib"
@@ -85,6 +85,7 @@ cat >"$PKG/bin/drastic64" <<'STUB'
     echo "SDL_JOYSTICK_DEVICE=${SDL_JOYSTICK_DEVICE:-<unset>}"
     echo "SDL_JOYSTICK_DISABLE_UDEV=${SDL_JOYSTICK_DISABLE_UDEV:-}"
     echo "LD_PRELOAD=${LD_PRELOAD:-}"
+    echo "WMCLASS=${SDL_VIDEO_WAYLAND_WMCLASS:-}"
 } >"${FUN_DRASTIC_STUB_REPORT:?}"
 # The Fun DraStic hook rewrites the save path at startup: in-game saves land in
 # $SDCARD_PATH/Saves/NDS/<rom name>.sram, not in backup/<rom name>.dsv. The stub
@@ -126,6 +127,7 @@ run_launcher() {
         UMRK_INTERNAL_DATA_PATH="$SD/.umrk/mlp1" \
         UMRK_RUNTIME_PATH="$WORK/runtime" \
         FUN_HOOK=0 \
+        LEAF_XYLEM_DISPLAY_SCREENS="$WORK/display-screens" \
         FUN_DRASTIC_STUB_REPORT="$REPORT" \
         "$@" \
         "$PKG/launch.sh" "${LAUNCH_ROM:-$ROM}"
@@ -181,6 +183,33 @@ check_contains "udev joystick scan stays disabled" "$REPORT" \
     "SDL_JOYSTICK_DISABLE_UDEV=1"
 check_contains "ROM path with a space and apostrophe survives" "$REPORT" \
     "argv=$ROM"
+
+echo "== one screen or two =="
+# The file is there only on a board with two panels. The hook itself is a stub
+# here (FUN_HOOK=0 keeps it out of the preload), so the log and the app id say
+# which one was picked.
+check_contains "no file: the one-screen hook" "$LOG" "hook=libfundrastic.so"
+check_contains "no file: the app id as before" "$REPORT" "WMCLASS=fun-drastic"
+for screens in 1 "" junk; do
+    printf '%s\n' "$screens" >"$WORK/display-screens"
+    run_launcher >/dev/null 2>&1
+    check_contains "screens '$screens': the one-screen hook" "$LOG" "hook=libfundrastic.so"
+    check_contains "screens '$screens': the app id as before" "$REPORT" "WMCLASS=fun-drastic"
+done
+printf '2\n' >"$WORK/display-screens"
+run_launcher >/dev/null 2>&1
+check_contains "screens 2: the two-screen hook" "$LOG" "hook=libfundrastic-two-screens.so"
+check "screens 2: the app id the compositor places by panel" \
+    grep -qx "WMCLASS=drastic" "$REPORT"
+run_launcher FUN_DUAL=0 >/dev/null 2>&1
+check_contains "FUN_DUAL=0: the one-screen hook" "$LOG" "hook=libfundrastic.so"
+check_contains "FUN_DUAL=0: the app id as before" "$REPORT" "WMCLASS=fun-drastic"
+mv "$PKG/lib/libfundrastic-two-screens.so" "$WORK/held.so"
+run_launcher >/dev/null 2>&1
+mv "$WORK/held.so" "$PKG/lib/libfundrastic-two-screens.so"
+check_contains "no two-screen hook in the package: one screen" "$LOG" "hook=libfundrastic.so"
+check_contains "no two-screen hook in the package: one app id" "$REPORT" "WMCLASS=fun-drastic"
+rm -f "$WORK/display-screens"
 
 echo "== optional Nintendo BIOS =="
 check "launch succeeds with no Nintendo BIOS present" test -f "$REPORT"
