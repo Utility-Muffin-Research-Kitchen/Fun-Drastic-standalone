@@ -67,7 +67,7 @@ printf 'LANGUAGE=IDIOMA\n' >"$PKG/language/es_MX.txt"
 printf 'LANGUAGE=语言\n' >"$PKG/language/zh_CN.txt"
 : >"$PKG/themes/custom.cfg"
 : >"$PKG/res/cursor/1.png"
-: >"$PKG/microphone/microphone.wav"
+printf 'new recording' >"$PKG/microphone/microphone.wav"
 : >"$PKG/Overlays/960x720/Template/aspect_single.png"
 head -c 16384 /dev/zero >"$PKG/system/drastic_bios_arm7.bin"
 head -c 4096 /dev/zero >"$PKG/system/drastic_bios_arm9.bin"
@@ -230,6 +230,32 @@ touch -t 200001020000 "$WORK/language-marker"
 run_launcher >/dev/null 2>&1
 check "an unchanged language file is not rewritten" \
     test -z "$(find "$STATE/language/zh_CN.txt" -newer "$WORK/language-marker")"
+
+# --- microphone recording on an upgraded card --------------------------------
+
+echo "== an upgraded card receives the package's microphone recording =="
+# Only the recording that earlier packages shipped is replaced. That file isn't
+# in this repo, so a stub gives its checksum for a stand-in.
+mkdir -p "$WORK/stub"
+cat >"$WORK/stub/sha256sum" <<'STUB'
+#!/usr/bin/env bash
+if [ "$(cat)" = "old recording" ]; then
+    echo "13e3f3a0f5e68759fbf7a599d54398627d48a04b53d1c88d84173dcbb8cfc28f  -"
+else
+    echo "0000000000000000000000000000000000000000000000000000000000000000  -"
+fi
+STUB
+chmod 755 "$WORK/stub/sha256sum"
+printf 'old recording' >"$STATE/microphone/microphone.wav"
+run_launcher PATH="$WORK/stub:$PATH" >/dev/null 2>&1
+check "the old recording is replaced" \
+    cmp -s "$PKG/microphone/microphone.wav" "$STATE/microphone/microphone.wav"
+check "no half-made copy is left" \
+    test ! -e "$STATE/microphone/microphone.wav.new"
+printf 'the player blowing' >"$STATE/microphone/microphone.wav"
+run_launcher PATH="$WORK/stub:$PATH" >/dev/null 2>&1
+check_contains "the player's own recording is kept" \
+    "$STATE/microphone/microphone.wav" "the player blowing"
 
 # --- user-supplied Nintendo BIOS --------------------------------------------
 

@@ -139,6 +139,23 @@ seed_if_missing "$ROOT_DIR/game_database.xml" "$STATE_ROOT/game_database.xml"
 seed_if_missing "$ROOT_DIR/config/usrcheat.dat" "$STATE_ROOT/usrcheat.dat"
 seed_if_missing "$ROOT_DIR/microphone/microphone.wav" \
     "$STATE_ROOT/microphone/microphone.wav"
+# Earlier packages came with a recording that games rarely take for blowing. A
+# card that still has exactly that file gets the package's own; a recording the
+# player put there stays. Copied beside it first, so that a cut-off copy is
+# never taken for the player's.
+OLD_MIC_SHA256=13e3f3a0f5e68759fbf7a599d54398627d48a04b53d1c88d84173dcbb8cfc28f
+mic_src="$ROOT_DIR/microphone/microphone.wav"
+mic_dst="$STATE_ROOT/microphone/microphone.wav"
+if [ -e "$mic_src" ] && [ -e "$mic_dst" ] && ! cmp -s "$mic_src" "$mic_dst" &&
+    [ "$(sha256sum <"$mic_dst" 2>/dev/null | cut -c1-64)" = "$OLD_MIC_SHA256" ]; then
+    if cp -f "$mic_src" "$mic_dst.new" 2>/dev/null &&
+        mv -f "$mic_dst.new" "$mic_dst" 2>/dev/null; then
+        log "microphone recording replaced by the package's own"
+    else
+        rm -f "$mic_dst.new" 2>/dev/null || true
+        log "WARNING: could not replace the microphone recording"
+    fi
+fi
 seed_if_missing "$ROOT_DIR/drastic_logo_0.raw" "$STATE_ROOT/drastic_logo_0.raw"
 seed_if_missing "$ROOT_DIR/drastic_logo_1.raw" "$STATE_ROOT/drastic_logo_1.raw"
 for bios in "$ROOT_DIR/system"/drastic_bios_*.bin; do
