@@ -44,8 +44,7 @@ it:
 | Owner | Paths |
 | --- | --- |
 | `drastic64`, via the working directory | `config/`, `system/`, `microphone/`, `game_database.xml`, `usrcheat.dat`, and the `profiles/` `unzip_cache/` `input_record/` `cheats/` `slot2/` `scripts/` chain |
-| the hook, via `$FUN_DRASTIC_DIR` | `fonts/`, `language/`, `themes/`, `Overlays/`, `res/cursor/` |
-| the hook, via the working directory | `user_emu.cfg`, `user_controls.cfg`, `user_shortcuts.cfg`, and `user_two_screens.cfg` from the two-screen hook |
+| the hook, via `$FUN_DRASTIC_DIR` | `fonts/`, `language/`, `themes/`, `Overlays/`, `res/cursor/`, and its settings: `user_emu.cfg`, `user_controls.cfg`, `user_shortcuts.cfg`, and `user_two_screens.cfg` from the two-screen hook |
 | the hook, via `$SDCARD_PATH` | `Saves/NDS/<rom>.sram`, `Saves/NDS/states/`, `Saves/NDS/previews/` |
 
 The vendor launcher seeds only the first group. On a clean state root that
