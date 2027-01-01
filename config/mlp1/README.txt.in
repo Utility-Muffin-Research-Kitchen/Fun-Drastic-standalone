@@ -19,6 +19,7 @@ The hook is compiled from tenlevels' source, not lifted from a binary drop:
   Source commit: @SOURCE_COMMIT@
   funhook.c:     @FUNHOOK_SHA256@
   Built hook:    @HOOK_SHA256@
+  Two screens:   @HOOK_TWO_SCREENS_SHA256@
 
 Fun DraStic's own code is under the PolyForm Noncommercial License 1.0.0
 (licenses/). DraStic, its free BIOS and the databases are Exophase's
@@ -52,11 +53,21 @@ Configuration and savestates are not shared.
 Saves and savestates are named after the ROM's whole name, the same name the
 primary DraStic package uses.
 
+Two screens
+-----------
+On the RG DS Plus with "Use Both Screens" on (Settings, Display & Sound), each
+DS screen has a panel of its own and the bottom panel is the DS touch screen.
+The launcher then loads lib/libfundrastic-two-screens.so instead of
+lib/libfundrastic.so. The screen layout, the screen swap and the LCD filter
+picked there are kept in user_two_screens.cfg, apart from the ones for one
+screen.
+
 Support diagnostics
 -------------------
 These are for maintainers and are off by default:
 
   FUN_HOOK=0                 run drastic64 without the Fun DraStic frontend
+  FUN_DUAL=0                 use one screen even when both are on
   FUN_EVLOG=1                log input events and frame pacing
   FUN_FF_SPEED=2..8          fast-forward multiplier
   FUN_DRASTIC_SHARE_SAVES=0  keep .dsv saves out of the primary DraStic package

@@ -31,6 +31,7 @@ REQUIRED_FILES = (
     "lib/libSDL2-2.0.so.0",
     "lib/libasound.so.2",
     "lib/libfundrastic.so",
+    "lib/libfundrastic-two-screens.so",
     "lib/libwayland-cursor.so.0",
     "lib/libxkbcommon.so.0",
     "config/drastic.cfg",
@@ -59,6 +60,7 @@ EXECUTABLE_FILES = (
     "lib/libSDL2-2.0.so.0",
     "lib/libasound.so.2",
     "lib/libfundrastic.so",
+    "lib/libfundrastic-two-screens.so",
     "lib/libwayland-cursor.so.0",
     "lib/libxkbcommon.so.0",
 )
@@ -132,6 +134,7 @@ def validate(package_dir: Path) -> None:
 
     validate_aarch64_elf(package_dir / "bin/drastic64")
     validate_aarch64_elf(package_dir / "lib/libfundrastic.so")
+    validate_aarch64_elf(package_dir / "lib/libfundrastic-two-screens.so")
 
     for name, expected_size in BIOS_SIZES.items():
         actual_size = (package_dir / "system" / name).stat().st_size

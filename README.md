@@ -45,7 +45,7 @@ it:
 | --- | --- |
 | `drastic64`, via the working directory | `config/`, `system/`, `microphone/`, `game_database.xml`, `usrcheat.dat`, and the `profiles/` `unzip_cache/` `input_record/` `cheats/` `slot2/` `scripts/` chain |
 | the hook, via `$FUN_DRASTIC_DIR` | `fonts/`, `language/`, `themes/`, `Overlays/`, `res/cursor/` |
-| the hook, via the working directory | `user_emu.cfg`, `user_controls.cfg`, `user_shortcuts.cfg` |
+| the hook, via the working directory | `user_emu.cfg`, `user_controls.cfg`, `user_shortcuts.cfg`, and `user_two_screens.cfg` from the two-screen hook |
 | the hook, via `$SDCARD_PATH` | `Saves/NDS/<rom>.sram`, `Saves/NDS/states/`, `Saves/NDS/previews/` |
 
 The vendor launcher seeds only the first group. On a clean state root that
@@ -85,6 +85,25 @@ checkout:
 ```sh
 make -C ../Leaf xylem-stage XYLEM_STAGE_FLAGS="--emulators fun-drastic"
 ```
+
+### Two hooks: one screen and two
+
+The package holds two builds of the same source, and `launch.sh` picks one:
+
+| Hook | Built from | Runs when |
+| --- | --- | --- |
+| `lib/libfundrastic.so` | `platform_leaf.h` | on the MLP1, and on the RG DS Plus with one screen in use |
+| `lib/libfundrastic-two-screens.so` | `platform_rgdsplus.h` | on the RG DS Plus with "Use Both Screens" on |
+
+The setting is Leaf's (Settings, Display & Sound). The system writes how many
+screens the running display started with to `/run/xylem/display-screens`, and
+only on a board with two to use, so nothing changes on a board without the
+file. With two screens the wrapper also sets the app id `drastic`, which is the
+one xylem's compositor places by panel; with one it stays `fun-drastic`.
+
+The hook looks for the panels itself. If the second one isn't there after all,
+it runs in one window with the layout picked for one screen. `FUN_DUAL=0`
+forces one screen.
 
 ### What gets packaged
 

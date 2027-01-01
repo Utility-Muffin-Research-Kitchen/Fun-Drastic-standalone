@@ -21,6 +21,7 @@
     "libSDL2-2.0.so.0",
     "libasound.so.2",
     "libfundrastic.so",
+    "libfundrastic-two-screens.so",
     "libwayland-cursor.so.0",
     "libxkbcommon.so.0"
   ],
@@ -43,6 +44,10 @@
     {
       "artifact": "lib/libfundrastic.so",
       "reason": "Fun DraStic frontend hook by @AUTHOR@, cross-built here from his source"
+    },
+    {
+      "artifact": "lib/libfundrastic-two-screens.so",
+      "reason": "the same hook built for a board with two panels in use; cross-built here"
     }
   ],
   "files": []
