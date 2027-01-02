@@ -201,6 +201,14 @@ run_launcher >/dev/null 2>&1
 check_contains "screens 2: the two-screen hook" "$LOG" "hook=libfundrastic-two-screens.so"
 check "screens 2: the app id the compositor places by panel" \
     grep -qx "WMCLASS=drastic" "$REPORT"
+# These two preload the hook for real. It is an empty file here, which the
+# loader complains about and skips.
+run_launcher FUN_HOOK=1 >/dev/null 2>&1
+check "screens 2: the two-screen hook is the one preloaded" \
+    grep -qx "LD_PRELOAD=$PKG/lib/libfundrastic-two-screens.so" "$REPORT"
+run_launcher FUN_HOOK=1 FUN_DUAL=0 >/dev/null 2>&1
+check "FUN_DUAL=0: the one-screen hook is the one preloaded" \
+    grep -qx "LD_PRELOAD=$PKG/lib/libfundrastic.so" "$REPORT"
 run_launcher FUN_DUAL=0 >/dev/null 2>&1
 check_contains "FUN_DUAL=0: the one-screen hook" "$LOG" "hook=libfundrastic.so"
 check_contains "FUN_DUAL=0: the app id as before" "$REPORT" "WMCLASS=fun-drastic"
